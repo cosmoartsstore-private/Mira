@@ -1,0 +1,10 @@
+# rustup が自動で必要な toolchain を install するためのファイル。
+# 再現性確保のためバージョンを固定する (StellaRecord と揃え)。
+# 更新時は両リポを同期して bump し、CI/Bench 結果の比較性を保つこと。
+# `profile = "default"` は rustc / cargo / clippy / rustfmt を含むため、
+# clippy/format が clone 直後にすぐ走る。
+[toolchain]
+channel = "1.93.0"
+profile = "default"
+components = ["clippy", "rustfmt"]
+targets = ["x86_64-pc-windows-msvc"]

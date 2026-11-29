@@ -34,8 +34,12 @@
   --content-font: "Yomogi", "Yu Mincho", "ヒラギノ明朝 ProN", "游明朝", serif;
   --memo-font: "Yomogi", "Yu Mincho", "ヒラギノ明朝 ProN", "游明朝", serif;
   --settings-font: "Kiwi Maru", "Yu Gothic UI", "Hiragino Sans", "游ゴシック", sans-serif;
-  --logo-font: "Allura", "Brush Script MT", cursive;
+  --logo-font: "Italianno", "Allura", "Brush Script MT", cursive;
   --heading-font: "Cormorant Garamond", "Times New Roman", "Yu Mincho", "游明朝", serif;
+
+  /* Spotlight Viewer 由来: 引用文・キャプション等で italic セリフを使いたい時の参照名。
+     値は --heading-font と同系列だが「italic 強調」用途を意味づけする alias。 */
+  --accent-italic-font: "Cormorant Garamond", "Times New Roman", "Yu Mincho", "游明朝", serif;
   --transition-easing: cubic-bezier(0.4, 0, 0.2, 1);
 
   /* ===== z-index 階層 ===== */
@@ -68,4 +72,22 @@
   /* ===== Theme: 背景 radial gradient stops ===== */
   --bg-radial-stop-a: rgb(212 154 74 / 8%);
   --bg-radial-stop-b: rgb(45 58 92 / 6%);
+
+  /* ===== Spotlight Viewer 由来: 写真館の温度感を出す warm accent ===== */
+
+  /* 既存 --dusk-gold (#d49a4a) と同色を「accent」の意味で参照する alias。
+     dusk-gold は時間帯/世界観名、accent-amber は役割名 (強調 = amber) として使い分ける。 */
+  --accent-amber: #d49a4a;
+
+  /* 写真フレームのマット色 (cream-white)。card border 等に使える。 */
+  --matt-cream: #fbf6ec;
+
+  /* subtle な暖色 halo (モーダル背景に薄く敷く想定)。amber を 8% で控えめに。 */
+  --glow-warm-soft: 0 0 60px rgb(255 180 110 / 8%);
+
+  /* 写真フレーム由来の強めの warm halo (key element 用、15%)。 */
+  --glow-warm-strong: 0 0 100px rgb(255 180 110 / 15%);
+
+  /* 外周ビネット (紙 + amber の中間温度を出す控えめなレイヤー)。 */
+  --bg-vignette: rgb(60 40 20 / 6%);
 }

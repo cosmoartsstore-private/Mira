@@ -40,6 +40,27 @@ function isPastDateTime(scheduledAt: string): boolean {
   return d.getTime() < Date.now();
 }
 
+// "YYYY-MM-DD" 形式の日付の所属週 (ISO 週 = 月曜始まり) の月曜日を返す。
+// CalendarPage の各ポップアップから HomePage へ「この日を開く」遷移する際の共通計算。
+function mondayOfWeek(dateStr: string): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const dayOfWeek = new Date(y, m - 1, d).getDay();
+  const mondayOffset = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+  const weekStart = new Date(y, m - 1, d - mondayOffset);
+  const wy = weekStart.getFullYear();
+  const wm = String(weekStart.getMonth() + 1).padStart(2, "0");
+  const wd = String(weekStart.getDate()).padStart(2, "0");
+  return `${wy}-${wm}-${wd}`;
+}
+
+// HomePage の該当日フォーカス表示へ遷移する。CalendarPage の各モーダル内
+// 「この日を開く」ボタンの共通ハンドラ。
+function openDayDetail(dateStr: string): void {
+  currentWeekStart.set(mondayOfWeek(dateStr));
+  focusedDate.set(dateStr);
+  activeTab.set("home");
+}
+
 // 月別カレンダー。月内のアクティブ日 (訪問あり) と祝日・予定を表示する。
 // グリッドの曜日順は **月曜始まり** (月..日)。データ層 (HomePage / state/store) も同じ月曜始まり週で動く。
 // アクティブ日クリック時は ISO 週の月曜日 (日曜=0 を 6 にオフセット) を currentWeekStart に渡す。
@@ -250,26 +271,11 @@ export function CalendarPage(subs: Subscriptions): HTMLElement {
         cell.appendChild(more);
       }
 
-      // セルクリックの分岐:
-      //  - アクティブ日 (訪問あり) かつ予定なし → HomePage のフォーカス表示へ飛ぶ
-      //  - それ以外 (空き日 / 既存予定あり) → 予定追加フォームを開く
-      // HomePage / currentWeekStart は**月曜始まり**週で動くため、ここで該当日の月曜を求めて渡す
-      // (日曜=0 → 6 オフセット、その他は day-1 を引く / getMonday() と同じ ISO 週ロジック)。
+      // セルクリック: 常に予定追加フォーム (= リマインダー設定機能) を開く。
+      // 「HomePage の詳細へ飛ぶ」動線はモーダル内の「この日を開く」ボタンに集約した。
       cell.addEventListener("click", () => {
         const dateStr = `${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-        if (isActive && dayEvents.length === 0) {
-          const dayOfWeek = new Date(year, month - 1, d).getDay();
-          const mondayOffset = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
-          const weekStart = new Date(year, month - 1, d - mondayOffset);
-          const wy = weekStart.getFullYear();
-          const wm = String(weekStart.getMonth() + 1).padStart(2, "0");
-          const wd2 = String(weekStart.getDate()).padStart(2, "0");
-          currentWeekStart.set(`${wy}-${wm}-${wd2}`);
-          focusedDate.set(dateStr);
-          activeTab.set("home");
-        } else {
-          showAddEventForm(dateStr, cell);
-        }
+        showAddEventForm(dateStr, cell);
       });
 
       grid.appendChild(cell);
@@ -307,6 +313,7 @@ export function CalendarPage(subs: Subscriptions): HTMLElement {
         <input id="${recurringId}" class="cal-popup-recurring-input" type="checkbox" />
         <span>毎週繰り返す</span>
       </label>
+      <button class="cal-popup-detail-link" type="button">この日を開く →</button>
       <div class="cal-popup-actions">
         <button class="cal-popup-cancel">キャンセル</button>
         <button class="cal-popup-save">追加</button>
@@ -317,6 +324,12 @@ export function CalendarPage(subs: Subscriptions): HTMLElement {
     const input = popup.querySelector<HTMLInputElement>(".cal-popup-input")!;
     const saveBtn = popup.querySelector<HTMLElement>(".cal-popup-save")!;
     input.focus();
+
+    popup.querySelector(".cal-popup-detail-link")!.addEventListener("click", (e) => {
+      e.stopPropagation();
+      popup.remove();
+      openDayDetail(date);
+    });
 
     popup.querySelector(".cal-popup-cancel")!.addEventListener("click", (e) => {
       e.stopPropagation();

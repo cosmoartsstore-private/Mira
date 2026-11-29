@@ -13,17 +13,34 @@ use super::migrations;
 
 /// mira.db のフルパスを返す。存在しなければ親ディレクトリを作成する。
 /// 解決順は `get_install_data_dir` → LOCALAPPDATA フォールバック。
+///
+/// インストーラレジストリ未設定で LOCALAPPDATA フォールバックに落ちた場合は警告ログを残す
+/// (正規インストール環境では発火しないため、運用ログで「どの環境で起きたか」を切り分けるヒントになる)。
+/// 失敗時の `create_dir_all` も同様に `.ok()` で握り潰しつつ、エラー時のみ警告として書き出す。
 pub fn get_db_path() -> PathBuf {
     let dir = get_install_data_dir().unwrap_or_else(|| {
         // インストーラレジストリが無い場合 (開発ビルドや手動配置) のフォールバック
         let local_app_data = std::env::var("LOCALAPPDATA").unwrap_or_else(|_| ".".to_string());
-        PathBuf::from(local_app_data)
+        let fallback = PathBuf::from(local_app_data)
             .join("CosmoArtsStore")
             .join("Mira")
             .join("Data")
-            .join("db")
+            .join("db");
+        crate::utils::logging::log_warn(
+            "mira_db",
+            &format!(
+                "InstallLocation 未取得; LOCALAPPDATA フォールバックを使用 [{}]",
+                fallback.display()
+            ),
+        );
+        fallback
     });
-    std::fs::create_dir_all(&dir).ok();
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        crate::utils::logging::log_warn(
+            "mira_db",
+            &format!("DB 親ディレクトリ作成失敗 (継続) [{}]: {e}", dir.display()),
+        );
+    }
     dir.join("mira.db")
 }
 

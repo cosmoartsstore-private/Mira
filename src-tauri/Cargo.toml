@@ -31,6 +31,10 @@ expect_used = "deny"
 panic = "deny"
 todo = "deny"
 dbg_macro = "warn"
+# `println!` を warn にすると stdout の汚染 (Tauri IPC ストリームへの混入リスク等) を
+# コンパイル時に弾ける。Mira は `windows_subsystem = "windows"` で stdout を持たないため
+# 実害は通常無いが、サブモジュールが意図せず stdout を使うことを防ぐ防御策。
+# `eprintln!` (stderr) は `utils::logging` の `[LEVEL][module]` ヘルパー経由でのみ許可。
 print_stdout = "warn"
 too_many_lines = "warn"
 module_name_repetitions = "allow"

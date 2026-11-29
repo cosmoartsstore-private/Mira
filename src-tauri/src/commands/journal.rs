@@ -20,6 +20,7 @@ use tauri::State;
 use crate::commands::DEFAULT_MEMO_MAX_LENGTH;
 use crate::db::DbState;
 use crate::logic::{marker, memokitto, world_color};
+use crate::utils::errors::db_err;
 use crate::utils::logging;
 
 /// 同席プレイヤー (同名別 `vrchat_id` を区別するため `user_id` を保持)
@@ -144,8 +145,8 @@ pub fn get_week_lane_data(
 
     // 自動検出 (5%/95% パーセンタイル) を既定値とし、ユーザー設定があれば上書き
     let (default_start, default_end) = crate::logic::time_range::detect_activity_range(stella);
-    let hour_start = get_setting_u8(&mira, "view_hour_start").unwrap_or(default_start);
-    let hour_end = get_setting_u8(&mira, "view_hour_end").unwrap_or(default_end);
+    let hour_start = get_setting_u8(&mira, "view_hour_start", true).unwrap_or(default_start);
+    let hour_end = get_setting_u8(&mira, "view_hour_end", false).unwrap_or(default_end);
 
     let lanes = (0..7)
         .map(|i| {
@@ -303,13 +304,14 @@ pub fn save_day_memo(state: State<'_, DbState>, date: String, memo: String) -> R
 
     // 同一トランザクションでメモ upsert + マーカーのクリップ/掃除を実行し、
     // 表示時にずれた範囲が見えないようにする。
-    let tx = mira.transaction().map_err(|e| {
-        logging::log_error(
-            "journal",
-            &format!("save_day_memo transaction 開始失敗: {e}"),
-        );
-        "メモの保存に失敗しました".to_string()
-    })?;
+    //
+    // L4 R4-Err-9: 失敗時の `[ERROR][journal] context: err` ログ出力 + UI 向け文字列返却を
+    //   `utils::errors::db_err` ヘルパーに集約する。
+    //   StellaRecord の `command_err` パターン移植版で、context 文言は UI に届くため
+    //   ユーザー入力値 (PII) を含めない。`err` 詳細はログ側のみに残す (XSS / 情報漏洩防御)。
+    let tx = mira
+        .transaction()
+        .map_err(db_err("journal", "メモの保存に失敗しました"))?;
 
     // L2 R2-10: data_version 列はマイグレーションで撤去済 (旧仕様の dead field)。
     // INSERT 側からも参照を除去し、撤去後の環境で SQL エラーにならないようにする。
@@ -319,10 +321,7 @@ pub fn save_day_memo(state: State<'_, DbState>, date: String, memo: String) -> R
          ON CONFLICT(date) DO UPDATE SET user_memo = ?2, updated_at = ?3",
         rusqlite::params![date, trimmed, now],
     )
-    .map_err(|e| {
-        logging::log_error("journal", &format!("save_day_memo INSERT 失敗: {e}"));
-        "メモの保存に失敗しました".to_string()
-    })?;
+    .map_err(db_err("journal", "メモの保存に失敗しました"))?;
 
     if is_memo_empty {
         // L7-OrphanClean: 空メモなら手動マーカーを全削除し、クリップ処理はスキップ。
@@ -332,10 +331,7 @@ pub fn save_day_memo(state: State<'_, DbState>, date: String, memo: String) -> R
             "DELETE FROM mira_manual_markers WHERE date = ?1",
             rusqlite::params![date],
         )
-        .map_err(|e| {
-            logging::log_error("journal", &format!("manual_marker 全削除失敗: {e}"));
-            "メモの保存に失敗しました".to_string()
-        })?;
+        .map_err(db_err("journal", "メモの保存に失敗しました"))?;
     } else {
         // M6: end が新メモ長を超えるマーカーは end を memo 長へクリップする。
         // start >= memo 長まで縮んだケースは start < end 制約を破壊するため、別途削除する。
@@ -345,25 +341,17 @@ pub fn save_day_memo(state: State<'_, DbState>, date: String, memo: String) -> R
              WHERE date = ?2 AND end_pos > ?1 AND start_pos < ?1",
             rusqlite::params![new_memo_char_len, date],
         )
-        .map_err(|e| {
-            logging::log_error("journal", &format!("manual_marker クリップ失敗: {e}"));
-            "メモの保存に失敗しました".to_string()
-        })?;
+        .map_err(db_err("journal", "メモの保存に失敗しました"))?;
         tx.execute(
             "DELETE FROM mira_manual_markers
              WHERE date = ?1 AND start_pos >= ?2",
             rusqlite::params![date, new_memo_char_len],
         )
-        .map_err(|e| {
-            logging::log_error("journal", &format!("manual_marker 範囲外削除失敗: {e}"));
-            "メモの保存に失敗しました".to_string()
-        })?;
+        .map_err(db_err("journal", "メモの保存に失敗しました"))?;
     }
 
-    tx.commit().map_err(|e| {
-        logging::log_error("journal", &format!("save_day_memo commit 失敗: {e}"));
-        "メモの保存に失敗しました".to_string()
-    })?;
+    tx.commit()
+        .map_err(db_err("journal", "メモの保存に失敗しました"))?;
 
     // M7 補足: 自動マーカー (memo_markers) は DB に保存されず、`get_day_focus_data` 内で
     // 毎回 `marker::find_markers` で再計算されるため、ここでの再計算保存は不要。
@@ -830,17 +818,23 @@ fn attach_players_to_visits(stella: &rusqlite::Connection, date: &str, visits: &
     }
 }
 
-// mira_settings から u8 値を取り出す。空文字や 0 は「未設定」と同義とみなして None を返す
-// (デフォルト値で開始 → ユーザーが明示的に正の値を入れた時のみ採用、の挙動を実現するため)
-fn get_setting_u8(conn: &rusqlite::Connection, key: &str) -> Option<u8> {
+// mira_settings から u8 値を取り出す。空文字は「未設定」として None を返す。
+// view_hour_start は UI が 0 時を許可するため、allow_zero=true のときだけ 0 を有効値として扱う。
+fn get_setting_u8(conn: &rusqlite::Connection, key: &str, allow_zero: bool) -> Option<u8> {
     conn.query_row(
         "SELECT value FROM mira_settings WHERE key = ?1",
         [key],
         |row| row.get::<_, String>(0),
     )
     .ok()
-    .and_then(|v| v.parse().ok())
-    .filter(|v: &u8| *v > 0)
+    .and_then(|v| {
+        if v.trim().is_empty() {
+            None
+        } else {
+            v.parse().ok()
+        }
+    })
+    .filter(|v: &u8| allow_zero || *v > 0)
 }
 
 // "YYYY-MM-DD HH:MM:SS" / "YYYY-MM-DDTHH:MM:SS" の時刻部を小数 hour に変換 (14:30 -> 14.5)。

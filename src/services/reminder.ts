@@ -3,7 +3,7 @@
 // バックエンド (check_due_reminders) は取得と同時に reminded=1 へ更新するため、
 // 同じイベントが二重発火することはない。
 import { checkDueReminders } from "../api/commands";
-import { settings, activeTab, focusedDate } from "../state/store";
+import { settings, activeTab, focusedDate, currentWeekStart } from "../state/store";
 import type { ReminderEvent } from "../state/types";
 import notifyChimeUrl from "../assets/sounds/notify-chime.mp3";
 import { escapeHtml } from "../utils/html";
@@ -45,6 +45,7 @@ const PERMANENT_FAILURE_THRESHOLD = 15;
 const REMINDER_TOAST_GAP_PX = 96;
 
 let intervalId: number | undefined;
+let serviceRunning = false;
 let currentIntervalMs = BASE_INTERVAL_MS;
 // 連続失敗カウンタ。指数バックオフのために保持する
 let consecutiveFailures = 0;
@@ -61,7 +62,8 @@ let currentVoiceAudio: HTMLAudioElement | undefined;
 // リマインダーのポーリングを開始する (多重登録防止)。
 // 起動時に内部 state (失敗カウンタ・警告フラグ・間隔) を明示初期化する。
 export function startReminderService(): void {
-  if (intervalId !== undefined) return;
+  if (serviceRunning) return;
+  serviceRunning = true;
   consecutiveFailures = 0;
   currentIntervalMs = currentBaseIntervalMs();
   failureWarnShown = false;
@@ -79,7 +81,7 @@ export function startReminderService(): void {
       }
       void pollReminders().finally(() => {
         // pollReminders 内でバックオフ調整される可能性があるため再評価しない (現値を尊重)
-        scheduleNext();
+        if (serviceRunning) scheduleNext();
       });
     }
   };
@@ -91,6 +93,7 @@ export function startReminderService(): void {
 // テスト/将来再起動用に明示停止 API を提供する (多重起動防止と対になる)。
 // app.ts は単一起動だが、HMR や設定再適用シナリオでの dispose を保証する。
 export function stopReminderService(): void {
+  serviceRunning = false;
   if (intervalId !== undefined) {
     clearTimeout(intervalId);
     intervalId = undefined;
@@ -111,9 +114,11 @@ function currentBaseIntervalMs(): number {
 
 // 次回のポーリングをスケジュールする (指数バックオフ対応)
 function scheduleNext(): void {
+  if (!serviceRunning) return;
   intervalId = window.setTimeout(() => {
+    intervalId = undefined;
     void pollReminders().finally(() => {
-      scheduleNext();
+      if (serviceRunning) scheduleNext();
     });
   }, currentIntervalMs);
 }
@@ -335,6 +340,7 @@ function showReminderToast(reminder: ReminderEvent): void {
     // "YYYY-MM-DD HH:MM:SS" / "YYYY-MM-DDTHH:MM:SS" 共通で先頭 10 文字が日付部
     const date = reminder.scheduled_at.slice(0, 10);
     if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      currentWeekStart.set(mondayOfWeek(date));
       focusedDate.set(date);
     }
     activeTab.set("home");
@@ -351,4 +357,16 @@ function showReminderToast(reminder: ReminderEvent): void {
 function dismiss(toast: HTMLElement): void {
   toast.classList.remove("visible");
   setTimeout(() => toast.remove(), 400);
+}
+
+// "YYYY-MM-DD" の所属週 (月曜始まり) を返す。リマインダーから日別詳細へ遷移するときに使う。
+function mondayOfWeek(dateStr: string): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const dayOfWeek = new Date(y, m - 1, d).getDay();
+  const mondayOffset = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+  const weekStart = new Date(y, m - 1, d - mondayOffset);
+  const wy = weekStart.getFullYear();
+  const wm = String(weekStart.getMonth() + 1).padStart(2, "0");
+  const wd = String(weekStart.getDate()).padStart(2, "0");
+  return `${wy}-${wm}-${wd}`;
 }

@@ -1,0 +1,13 @@
+# L6 Build-1: Windows MSVC linker (link.exe) は既定で /DEBUG を有効にし、
+#   `[profile.release] debug = false` を指定しても .pdb 生成を抑止できない
+#   (rustc の `-C strip` は最終バイナリのシンボル除去のみで、別ファイル .pdb の
+#    生成を止めるオプションは現状ない)。
+#   そのため linker に `/DEBUG:NONE` を明示し、PDB 出力自体を停止させる。
+#   release 限定なので debug ビルドのパフォーマンス/ステップ実行に影響しない。
+#
+# 注意: rustflags は配下クレートの再ビルドを誘発するため、ここで指定する flag は
+#   `release` プロファイル限定 (target/release 以下) でしか有効化されない値に限定する。
+#   /DEBUG:NONE は debug 系プロファイルでは debug=true で上書きされる。
+
+[target.'cfg(target_env = "msvc")']
+rustflags = ["-C", "link-arg=/DEBUG:NONE"]

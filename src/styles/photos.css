@@ -50,7 +50,9 @@
 
   aspect-ratio: 4 / 3;
   border-radius: 1px;
-  border: 3px solid #faf4e8;
+
+  /* Spotlight: 写真フレームをクリーム白のマット紙風に。token がまだ無い場合は --card を fallback。 */
+  border: 3px solid var(--matt-cream, var(--card));
   overflow: hidden;
   position: relative;
   cursor: pointer;
@@ -59,7 +61,11 @@
     box-shadow 0.15s;
   background-size: cover;
   background-position: center;
-  box-shadow: 2px 2px 6px rgb(0 0 0 / 25%);
+
+  /* Spotlight: 既存ドロップシャドウに薄い ink-soft 拡散を加えてフレームに厚みを与える。 */
+  box-shadow:
+    2px 2px 6px rgb(0 0 0 / 25%),
+    0 1px 2px rgb(74 61 46 / 18%);
   transform: rotate(var(--photo-tilt, 0deg));
   animation: photo-drop-in 0.4s ease both;
   animation-delay: calc(0.05s * var(--n));
@@ -136,7 +142,11 @@
 @media (hover: hover) {
   .photo-thumb:hover {
     transform: rotate(0deg) translateY(-3px) scale(1.03);
-    box-shadow: 3px 5px 14px rgb(0 0 0 / 30%);
+
+    /* Spotlight: hover 時の影に温色ハロを重ねる。 */
+    box-shadow:
+      3px 5px 14px rgb(0 0 0 / 30%),
+      var(--glow-warm-soft, 0 0 24px rgb(212 154 74 / 18%));
     z-index: 2;
   }
 }
@@ -167,18 +177,19 @@
   }
 }
 
-/* ===== Photo Lightbox ===== */
+/* ===== Photo Lightbox (Spotlight: ウォームコーン + マットフレーム + 上品キャプション) ===== */
 
 .lightbox-overlay {
   position: fixed;
   inset: 0;
   z-index: var(--z-modal);
-  background: rgb(26 33 56 / 92%);
+  background: #0f0a06;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   opacity: 0%;
+  overflow: hidden;
   transition: opacity 0.3s ease;
 }
 
@@ -186,86 +197,168 @@
   opacity: 100%;
 }
 
-.lightbox-img {
-  max-width: 90vw;
-  max-height: 85vh;
-  object-fit: contain;
-  border-radius: 2px;
-  box-shadow: 0 16px 56px rgb(0 0 0 / 50%);
-  transform: scale(0.9);
-  transition: transform 0.3s ease;
+/* ウォームスポットライト: 中央に暖色の円錐、外周ほぼ黒へ落とすビネット */
+.lightbox-light {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 55% 65% at 50% 50%,
+      rgb(255 210 150 / 22%) 0%,
+      rgb(255 180 110 / 8%) 35%,
+      rgb(0 0 0 / 0%) 70%
+    ),
+    radial-gradient(ellipse 90% 95% at 50% 50%, rgb(70 40 15 / 50%) 60%, rgb(0 0 0 / 85%) 100%);
 }
 
-.lightbox-overlay.visible .lightbox-img {
+/* 暖色寄りの SVG ノイズグレイン。暗部を平坦に見せない */
+.lightbox-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 40%;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='d'><feTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='2' seed='1'/></filter><rect width='100%25' height='100%25' filter='url(%23d)' opacity='0.5'/></svg>");
+}
+
+/* 写真のマットフレーム: アイボリーの厚い縁 + 深いドロップシャドウ + ウォームグロー */
+.lightbox-photo-frame {
+  position: relative;
+  padding: 14px;
+  background: var(--matt-cream);
+  box-shadow:
+    0 40px 80px rgb(0 0 0 / 80%),
+    var(--glow-warm-strong);
+  transform: scale(0.96);
+  transition: transform 0.4s ease;
+  z-index: 1;
+  max-width: 70vw;
+  max-height: 72vh;
+}
+
+.lightbox-overlay.visible .lightbox-photo-frame {
   transform: scale(1);
+}
+
+.lightbox-img {
+  display: block;
+  max-width: calc(70vw - 28px);
+  max-height: calc(72vh - 28px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  background: #000;
+}
+
+/* キャプション: 写真下の小さなメタ + イタリック大見出し */
+.lightbox-caption {
+  position: absolute;
+  left: 50%;
+  bottom: 50px;
+  transform: translateX(-50%);
+  text-align: center;
+  color: rgb(255 220 180 / 65%);
+  font-family: var(--accent-italic-font);
+  user-select: none;
+  z-index: 2;
+  max-width: 70vw;
+}
+
+.lightbox-caption-meta {
+  font-size: 11px;
+  letter-spacing: 6px;
+  opacity: 70%;
+}
+
+.lightbox-caption-title {
+  margin-top: 6px;
+  font-size: 24px;
+  font-style: italic;
+  font-weight: 300;
+  line-height: 1.2;
+}
+
+/* 左上のロゴ "✦ Mira" */
+.lightbox-logo {
+  position: absolute;
+  top: 22px;
+  left: 28px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--logo-font);
+  font-size: 34px;
+  color: rgb(255 250 240 / 90%);
+  letter-spacing: 0.3px;
+  user-select: none;
+  z-index: 2;
+}
+
+.lightbox-logo-mark {
+  font-size: 16px;
+  transform: translateY(-6px);
+}
+
+/* close / nav / counter: クリーンでミニマル、サンセリフのまま */
+.lightbox-close {
+  position: absolute;
+  top: 24px;
+  right: 28px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgb(255 250 240 / 90%);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 2;
+  transition: opacity 0.15s;
 }
 
 .lightbox-nav {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  background: rgb(244 237 224 / 15%);
-  border: 1px solid rgb(244 237 224 / 30%);
-  color: var(--paper);
   width: 44px;
   height: 44px;
-  border-radius: 50%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgb(255 250 240 / 90%);
+  font-size: 28px;
+  line-height: 1;
   cursor: pointer;
-  font-size: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.2s;
-}
-
-@media (hover: hover) {
-  .lightbox-nav:hover {
-    background: rgb(244 237 224 / 30%);
-  }
+  user-select: none;
+  z-index: 2;
+  transition: opacity 0.15s;
 }
 
 .lightbox-nav.prev {
-  left: 24px;
+  left: 18px;
 }
 
 .lightbox-nav.next {
-  right: 24px;
+  right: 18px;
+}
+
+@media (hover: hover) {
+  .lightbox-close:hover,
+  .lightbox-nav:hover {
+    opacity: 70%;
+  }
 }
 
 .lightbox-counter {
   position: absolute;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-family: var(--heading-font);
-  font-style: italic;
+  right: 28px;
+  bottom: 18px;
+  color: rgb(255 250 240);
+  font-family: "Cormorant Garamond", serif;
   font-size: 15px;
-  color: rgb(244 237 224 / 70%);
-  letter-spacing: 0.1em;
-}
-
-.lightbox-close {
-  position: absolute;
-  top: 20px;
-  right: 24px;
-  background: transparent;
-  border: none;
-  color: rgb(244 237 224 / 70%);
-  font-size: 28px;
-  cursor: pointer;
-
-  /* Loop 4 UX-08: 閉じボタンのサイズを reminder-toast-close と統一 (32x32 タップターゲット) */
-  padding: 8px;
-  min-width: 32px;
-  min-height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: color 0.2s;
-}
-
-@media (hover: hover) {
-  .lightbox-close:hover {
-    color: var(--paper);
-  }
+  letter-spacing: 2px;
+  user-select: none;
+  z-index: 2;
 }

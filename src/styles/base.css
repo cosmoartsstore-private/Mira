@@ -11,7 +11,10 @@ body {
 }
 
 body {
+  /* Spotlight Viewer 由来の外周ビネット (8% 弱の暗さ) を 1 層重ねて、
+     紙 + amber の中間温度感を出す。amber 過剰にならないよう控えめに。 */
   background:
+    radial-gradient(ellipse at center, transparent 60%, var(--bg-vignette) 100%),
     radial-gradient(ellipse at top right, var(--bg-radial-stop-a), transparent 40%),
     radial-gradient(ellipse at bottom left, var(--bg-radial-stop-b), transparent 50%), var(--paper);
   color: var(--ink);

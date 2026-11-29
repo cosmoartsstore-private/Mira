@@ -185,11 +185,15 @@
 }
 
 .summary-stat-num {
-  font-family: var(--content-font);
-  font-size: 42px;
+  /* Spotlight: ステータス数字を Cormorant italic で美術館キャプション調に。 */
+  font-family: var(--heading-font);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 48px;
   color: var(--dusk-red);
   line-height: 1;
   margin-bottom: 6px;
+  text-shadow: var(--glow-warm-soft, 0 0 24px rgb(212 154 74 / 10%));
 }
 
 .summary-stat-label {
@@ -226,5 +230,8 @@
   .summary-close:hover {
     border-color: var(--dusk-orange);
     color: var(--dusk-red);
+
+    /* Spotlight: 控えめな amber underline で温度感を加える。 */
+    box-shadow: 0 2px 0 -1px var(--accent-amber, var(--dusk-gold));
   }
 }

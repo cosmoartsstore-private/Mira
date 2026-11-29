@@ -5,7 +5,11 @@
   z-index: var(--z-overlay);
   background: var(--card);
   border: 1px solid var(--paper-deep);
-  box-shadow: 0 8px 32px rgb(74 61 46 / 15%);
+
+  /* Spotlight: 既存影に温色 halo を加算して街灯のような暖かさを与える。 */
+  box-shadow:
+    0 8px 32px rgb(74 61 46 / 15%),
+    var(--glow-warm-soft, 0 0 28px rgb(212 154 74 / 12%));
   padding: 18px 22px;
   max-width: 340px;
   opacity: 0%;

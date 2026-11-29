@@ -165,7 +165,11 @@
   inset: 0;
   background: linear-gradient(135deg, #e8d8b8 0%, #d4c098 60%, #b89970 100%);
   border: 1px solid #a08560;
-  box-shadow: 0 8px 32px rgb(74 61 46 / 25%);
+
+  /* Spotlight: 既存 drop-shadow に温色 halo を加算してウォームグロー化。 */
+  box-shadow:
+    0 8px 32px rgb(74 61 46 / 25%),
+    var(--glow-warm-soft, 0 0 48px rgb(212 154 74 / 12%));
 }
 
 .env-front {
@@ -275,7 +279,11 @@
   max-width: 92vw;
   background: #fefaf0;
   border: 1px solid var(--paper-deep);
-  box-shadow: 0 16px 56px rgb(74 61 46 / 30%);
+
+  /* Spotlight: 既存 drop shadow に warm halo を重ねて美術館の額装感を出す。 */
+  box-shadow:
+    0 16px 56px rgb(74 61 46 / 30%),
+    var(--glow-warm-strong, 0 0 64px rgb(212 154 74 / 14%));
   opacity: 0%;
   pointer-events: none;
   z-index: 12;
@@ -424,9 +432,12 @@
 }
 
 .unfolded-letter .stat-row .value .num {
+  /* Spotlight: 数値を Cormorant italic に切替えてキャプション調の数字に。 */
+  font-family: var(--heading-font);
+  font-style: italic;
   color: var(--dusk-red);
   font-weight: 500;
-  font-size: 22px;
+  font-size: 24px;
   margin-right: 4px;
 }
 

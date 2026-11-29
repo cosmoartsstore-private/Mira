@@ -5,6 +5,9 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+
+  /* Spotlight: スクロールバーつまみをアンバー寄りに (Firefox)。base.css の global は触らず page-local 上書き。 */
+  scrollbar-color: var(--accent-amber, var(--dusk-gold)) transparent;
 }
 
 .cal-month-nav {
@@ -239,7 +242,11 @@
   min-width: 240px;
   background: var(--card);
   border: 1px solid var(--paper-deep);
-  box-shadow: 0 8px 24px rgb(74 61 46 / 20%);
+
+  /* Spotlight: ポップアップ影に温色 halo を加えてランプ調に。 */
+  box-shadow:
+    0 8px 24px rgb(74 61 46 / 20%),
+    var(--glow-warm-soft, 0 0 24px rgb(212 154 74 / 12%));
   padding: 14px 16px;
   animation: memo-fade-up 0.25s ease both;
 }
@@ -312,6 +319,28 @@
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* モーダル内「この日を開く」リンク。actions より控えめなテキストリンク調にする */
+.cal-popup-detail-link {
+  display: block;
+  margin: 4px 0 8px;
+  padding: 4px 0;
+  border: none;
+  background: transparent;
+  color: var(--dusk-orange);
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+@media (hover: hover) {
+  .cal-popup-detail-link:hover {
+    color: var(--dusk-red);
+    text-decoration: underline;
+  }
 }
 
 .cal-popup-cancel,

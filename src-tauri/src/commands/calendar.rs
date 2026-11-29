@@ -157,6 +157,11 @@ pub fn add_event(
     is_recurring: Option<bool>,
     recurrence_kind: Option<String>,
 ) -> Result<i64, String> {
+    let trimmed = title.trim().to_string();
+    if trimmed.is_empty() {
+        return Err("タイトルは必須です".to_string());
+    }
+
     // scheduled_at を検証 + 正規化 ("YYYY-MM-DD HH:MM:SS" に統一)。
     // L4 D-INT-4: 4 形式 ("YYYY-MM-DD HH:MM[:SS]" / "YYYY-MM-DDTHH:MM[:SS]") を受け付ける。
     let scheduled_at = normalize_scheduled_at(&scheduled_at)?;
@@ -205,7 +210,7 @@ pub fn add_event(
     let exists = mira
         .query_row(
             "SELECT 1 FROM mira_scheduled_events WHERE title = ?1 AND scheduled_at = ?2 LIMIT 1",
-            rusqlite::params![title, scheduled_at],
+            rusqlite::params![trimmed, scheduled_at],
             |r| r.get::<_, i32>(0),
         )
         .optional()
@@ -217,7 +222,7 @@ pub fn add_event(
             "calendar",
             &format!(
                 "add_event: 同名同時刻の予定が既に存在 title={} scheduled_at={}",
-                logging::redact(&title),
+                logging::redact(&trimmed),
                 logging::redact(&scheduled_at),
             ),
         );
@@ -227,7 +232,7 @@ pub fn add_event(
     mira.execute(
         "INSERT INTO mira_scheduled_events (event_type, title, scheduled_at, source, notify_on_launch, remind_minutes_before, reminded, is_recurring, recurrence_kind, created_at)
          VALUES ('reservation', ?1, ?2, 'user', 1, ?3, 0, ?4, ?5, ?6)",
-        rusqlite::params![title, scheduled_at, remind_minutes_before, recurring_int, kind, now],
+        rusqlite::params![trimmed, scheduled_at, remind_minutes_before, recurring_int, kind, now],
     )
     .map_err(|e| {
         logging::log_error("calendar", &format!("add_event INSERT 失敗: {e}"));

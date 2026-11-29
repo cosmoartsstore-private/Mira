@@ -74,21 +74,30 @@ export default tseslint.config(
         "error",
         {
           patterns: [
-            { group: ["../pages/*", "../../pages/*"], message: "utils から pages 参照禁止" },
             {
-              group: ["../components/*", "../../components/*"],
+              group: ["../pages/*", "../../pages/*", "@/pages/*"],
+              message: "utils から pages 参照禁止",
+            },
+            {
+              group: ["../components/*", "../../components/*", "@/components/*"],
               message: "utils から components 参照禁止",
             },
             {
-              group: ["../services/*", "../../services/*"],
+              group: ["../services/*", "../../services/*", "@/services/*"],
               message: "utils から services 参照禁止",
             },
-            { group: ["../state/*", "../../state/*"], message: "utils から state 参照禁止" },
             {
-              group: ["../animations/*", "../../animations/*"],
+              group: ["../state/*", "../../state/*", "@/state/*"],
+              message: "utils から state 参照禁止",
+            },
+            {
+              group: ["../animations/*", "../../animations/*", "@/animations/*"],
               message: "utils から animations 参照禁止",
             },
-            { group: ["../api/*", "../../api/*"], message: "utils から api 参照禁止" },
+            {
+              group: ["../api/*", "../../api/*", "@/api/*"],
+              message: "utils から api 参照禁止",
+            },
           ],
         },
       ],
@@ -103,17 +112,20 @@ export default tseslint.config(
         "error",
         {
           patterns: [
-            { group: ["../pages/*", "../../pages/*"], message: "state から pages 参照禁止" },
             {
-              group: ["../components/*", "../../components/*"],
+              group: ["../pages/*", "../../pages/*", "@/pages/*"],
+              message: "state から pages 参照禁止",
+            },
+            {
+              group: ["../components/*", "../../components/*", "@/components/*"],
               message: "state から components 参照禁止",
             },
             {
-              group: ["../services/*", "../../services/*"],
+              group: ["../services/*", "../../services/*", "@/services/*"],
               message: "state から services 参照禁止",
             },
             {
-              group: ["../animations/*", "../../animations/*"],
+              group: ["../animations/*", "../../animations/*", "@/animations/*"],
               message: "state から animations 参照禁止",
             },
           ],
@@ -122,7 +134,7 @@ export default tseslint.config(
     },
   },
 
-  // api はリーフ層: 上位レイヤ参照禁止
+  // api はリーフ層: 上位レイヤ参照禁止 (state も含めて一方向性を強制)
   {
     files: ["src/api/**/*.ts"],
     rules: {
@@ -130,15 +142,26 @@ export default tseslint.config(
         "error",
         {
           patterns: [
-            { group: ["../pages/*", "../../pages/*"], message: "api から pages 参照禁止" },
             {
-              group: ["../components/*", "../../components/*"],
+              group: ["../pages/*", "../../pages/*", "@/pages/*"],
+              message: "api から pages 参照禁止",
+            },
+            {
+              group: ["../components/*", "../../components/*", "@/components/*"],
               message: "api から components 参照禁止",
             },
-            { group: ["../services/*", "../../services/*"], message: "api から services 参照禁止" },
             {
-              group: ["../animations/*", "../../animations/*"],
+              group: ["../services/*", "../../services/*", "@/services/*"],
+              message: "api から services 参照禁止",
+            },
+            {
+              group: ["../animations/*", "../../animations/*", "@/animations/*"],
               message: "api から animations 参照禁止",
+            },
+            {
+              // state/types は payload 型定義として参照可。runtime ストアのみ禁止して一方向性を保つ。
+              group: ["../state/store", "../../state/store", "@/state/store"],
+              message: "api から state/store 参照禁止 (一方向)",
             },
           ],
         },
@@ -146,7 +169,38 @@ export default tseslint.config(
     },
   },
 
-  // services は上位 (pages/components) を参照禁止
+  // components は中位レイヤ: pages / services を参照禁止
+  // (components は再利用可能な UI 部品としてリーフ寄りに保つ)
+  {
+    files: ["src/components/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["../pages/*", "../../pages/*", "@/pages/*"],
+              message: "components から pages 参照禁止",
+            },
+            {
+              group: ["../services/*", "../../services/*", "@/services/*"],
+              message: "components から services 参照禁止",
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  // services レイヤの位置づけ:
+  //  - pages から呼び出される副作用ハンドリング層 (タイマー駆動のポーリング, 通知発火,
+  //    バックエンドを叩く長寿命プロセス等) を担う。
+  //  - 「pages 横断で使われるが、純粋ロジックには切り出せない (DOM/タイマー/audio 等の
+  //    プラットフォーム副作用を持つ)」処理の置き場。
+  //  - 反対に、純粋ロジック・整形だけなら utils/, 状態のみなら state/ に置く。
+  //  - 参照可: api, state, utils, animations。pages / components 側からの呼び出しを前提
+  //    とするため、services -> pages / services -> components の逆方向参照は禁止する
+  //    (components はリーフ寄りの再利用 UI 部品で、副作用層から触らない)。
   {
     files: ["src/services/**/*.ts"],
     rules: {
@@ -154,9 +208,12 @@ export default tseslint.config(
         "error",
         {
           patterns: [
-            { group: ["../pages/*", "../../pages/*"], message: "services から pages 参照禁止" },
             {
-              group: ["../components/*", "../../components/*"],
+              group: ["../pages/*", "../../pages/*", "@/pages/*"],
+              message: "services から pages 参照禁止",
+            },
+            {
+              group: ["../components/*", "../../components/*", "@/components/*"],
               message: "services から components 参照禁止",
             },
           ],
@@ -173,16 +230,22 @@ export default tseslint.config(
         "error",
         {
           patterns: [
-            { group: ["../pages/*", "../../pages/*"], message: "animations から pages 参照禁止" },
             {
-              group: ["../components/*", "../../components/*"],
+              group: ["../pages/*", "../../pages/*", "@/pages/*"],
+              message: "animations から pages 参照禁止",
+            },
+            {
+              group: ["../components/*", "../../components/*", "@/components/*"],
               message: "animations から components 参照禁止",
             },
             {
-              group: ["../services/*", "../../services/*"],
+              group: ["../services/*", "../../services/*", "@/services/*"],
               message: "animations から services 参照禁止",
             },
-            { group: ["../api/*", "../../api/*"], message: "animations から api 参照禁止" },
+            {
+              group: ["../api/*", "../../api/*", "@/api/*"],
+              message: "animations から api 参照禁止",
+            },
           ],
         },
       ],
@@ -198,7 +261,16 @@ export default tseslint.config(
         {
           patterns: [
             {
-              group: ["../calendar/*", "../home/*", "../settings/*", "../debug/*"],
+              group: [
+                "../calendar/*",
+                "../home/*",
+                "../settings/*",
+                "../debug/*",
+                "@/pages/calendar/*",
+                "@/pages/home/*",
+                "@/pages/settings/*",
+                "@/pages/debug/*",
+              ],
               message: "pages 間の直接参照禁止 (共通処理は utils/ へ)",
             },
           ],
@@ -207,20 +279,16 @@ export default tseslint.config(
     },
   },
 
-  // tsconfig project 設定 (vite.config.ts は別 project から扱う想定だが、Mira は単一 tsconfig)
+  // tsconfig project 設定: app (src/**) と node (vite.config.ts) を分割した
+  // project references 構成。両方を projectService で解決させることで
+  // vite.config.ts も型情報込みで lint できるようになり、disableTypeChecked が不要になる。
   {
     languageOptions: {
       parserOptions: {
-        project: ["./tsconfig.json"],
+        project: ["./tsconfig.app.json", "./tsconfig.node.json"],
         tsconfigRootDir: import.meta.dirname,
       },
     },
-  },
-
-  // vite.config.ts は tsconfig.json の include 外なので type-aware rules を全部 off
-  {
-    files: ["vite.config.ts"],
-    extends: [tseslint.configs.disableTypeChecked],
   },
 
   {

@@ -25,8 +25,9 @@ pub fn try_connect() -> Option<Connection> {
     let conn = Connection::open_with_flags(&db_path, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
 
     // StellaRecord 側の書込で一時的にロックがかかった場合に備え、5 秒の待機を許容する。
+    // ログ出力は他モジュールと同じ `[WARN][stella_db]` 形式に揃える (生 `eprintln!` を避ける)。
     if let Err(e) = conn.busy_timeout(Duration::from_secs(5)) {
-        eprintln!("[db] StellaRecord busy_timeout 設定失敗: {e}");
+        crate::utils::logging::log_warn("stella_db", &format!("busy_timeout 設定失敗 (継続): {e}"));
     }
     // L2 R2-13: 分離レベルを明示する。
     //   - `query_only = ON`        : SELECT 以外を一律拒否 (二重防御)。
@@ -38,7 +39,7 @@ pub fn try_connect() -> Option<Connection> {
         "PRAGMA query_only = ON;
          PRAGMA read_uncommitted = OFF;",
     ) {
-        eprintln!("[db] StellaRecord PRAGMA 設定失敗: {e}");
+        crate::utils::logging::log_warn("stella_db", &format!("PRAGMA 設定失敗 (継続): {e}"));
     }
 
     Some(conn)

@@ -3,6 +3,7 @@ import {
   setSetting,
   setViewHourRange,
   getSettings,
+  registerToStellarecord,
   unregisterFromStellarecord,
 } from "@/api/commands";
 import { showToast } from "@/utils/toast";
@@ -210,37 +211,73 @@ export function SettingsPage(subs: Subscriptions): HTMLElement {
 
   container.appendChild(reminderSection);
 
-  // StellaRecord 連携
+  // StellaRecord 連携:
+  // 連携状態に応じて「連携する」「解除する」ボタンの活性/非活性を切り替える 1 クリック UI。
+  // stellaConnected ストアを購読して、起動時の自動登録 (app.ts) や他経路からの状態変化にも追従する。
   const integrationSection = createSection("StellaRecord 連携");
   const integrationRow = document.createElement("div");
   integrationRow.className = "setting-row";
   integrationRow.innerHTML = `<span class="label">連携状態</span>`;
+
   const integrationStatus = document.createElement("span");
   integrationStatus.className = "integration-status";
-  integrationStatus.textContent = stellaConnected.get()
-    ? MESSAGES.ui.integrationConnected
-    : MESSAGES.ui.integrationDisconnected;
+
+  const registerBtn = document.createElement("button");
+  registerBtn.className = "toggle-btn";
+  registerBtn.textContent = "連携する";
+  registerBtn.addEventListener("click", async () => {
+    registerBtn.disabled = true;
+    try {
+      await registerToStellarecord();
+      stellaConnected.set(true);
+      showToast({ title: "StellaRecord と連携しました", kind: "success" });
+    } catch (err) {
+      showToast({
+        title: "連携に失敗しました",
+        body: errMessage(err),
+        kind: "error",
+      });
+      registerBtn.disabled = false;
+    }
+  });
+
   const unregisterBtn = document.createElement("button");
   unregisterBtn.className = "toggle-btn";
   unregisterBtn.textContent = MESSAGES.ui.integrationUnregister;
   unregisterBtn.addEventListener("click", async () => {
     const ok = await confirmDialog(MESSAGES.ui.integrationConfirmUnregister);
     if (!ok) return;
+    unregisterBtn.disabled = true;
     try {
       await unregisterFromStellarecord();
       stellaConnected.set(false);
-      integrationStatus.textContent = MESSAGES.ui.integrationDisconnected;
     } catch (err) {
       showToast({
         title: MESSAGES.errors.integrationUnregisterFailed,
         body: errMessage(err),
         kind: "error",
       });
+      unregisterBtn.disabled = false;
     }
   });
+
+  // 連携状態を購読して、テキスト・ボタンの活性/非活性を同期する。
+  // 連携済: 「連携する」を disabled、「解除する」を active。
+  // 未連携: 「連携する」を active、「解除する」を disabled。
+  subs.add(
+    stellaConnected.subscribeImmediate((connected) => {
+      integrationStatus.textContent = connected
+        ? MESSAGES.ui.integrationConnected
+        : MESSAGES.ui.integrationDisconnected;
+      registerBtn.disabled = connected;
+      unregisterBtn.disabled = !connected;
+    }),
+  );
+
   const integrationWrap = document.createElement("div");
   integrationWrap.className = "integration-wrap";
   integrationWrap.appendChild(integrationStatus);
+  integrationWrap.appendChild(registerBtn);
   integrationWrap.appendChild(unregisterBtn);
   integrationRow.appendChild(integrationWrap);
   integrationSection.appendChild(integrationRow);

@@ -1,0 +1,45 @@
+{
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
+    "target": "ES2021",
+    "useDefineForClassFields": true,
+    "module": "ESNext",
+    "lib": ["ES2021", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "skipLibCheck": true,
+
+    /* Path alias: @/* -> src/* */
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"]
+    },
+
+    /* Bundler mode */
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    /*
+     * `verbatimModuleSyntax`:
+     *   `import type` を強制し、`import { type Foo }` のような mixed import を弾く。
+     *   Vite/esbuild の型消去をより素直にし、循環参照や副作用 import の混入を
+     *   コンパイル時に検出できる。StellaRecord 同等の Strict プロファイル。
+     * `erasableSyntaxOnly`:
+     *   TypeScript 5.5+ で、ランタイムに残る構文 (enum 値 / namespace 値 / parameter property)
+     *   の利用を禁止する。Vanilla TS + バンドラ前提の Mira では「型だけが残る」コードに統一すべきで、
+     *   うっかり enum を入れて IR が膨らむのを防ぐ。
+     */
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+
+    /* Linting */
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true
+  },
+  "include": ["src"]
+}

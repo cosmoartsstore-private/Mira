@@ -27,8 +27,58 @@ import type {
   MarkerSpan,
   ManualMarker,
   PhotoEntry,
+  VisitBlock,
   VisitPlayer,
 } from "@/state/types";
+
+// ライトボックス下部キャプション (meta = "APR 21 · TUE · 00:26 — 04:57" / title = world_name)
+interface PhotoCaption {
+  meta: string;
+  title: string;
+}
+
+const MONTH_ABBR_EN = [
+  "JAN",
+  "FEB",
+  "MAR",
+  "APR",
+  "MAY",
+  "JUN",
+  "JUL",
+  "AUG",
+  "SEP",
+  "OCT",
+  "NOV",
+  "DEC",
+];
+const WEEKDAY_ABBR_EN = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+
+// 0..24+ の hour (小数) を "HH:MM" にフォーマット。24 超過 (深夜跨ぎ visit) も modulo 24 で処理。
+function hourToHHMM(h: number): string {
+  const total = ((h % 24) + 24) % 24;
+  const hh = Math.floor(total);
+  const mm = Math.floor((total - hh) * 60);
+  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+}
+
+// 写真の hour に該当する visit を引き、Spotlight キャプション (meta + title) を組み立てる。
+// 該当 visit が無い (異常データ) ときは date のみのキャプションにフォールバックする。
+function buildPhotoCaption(
+  ctx: { visits: VisitBlock[]; date: string },
+  photo: PhotoEntry,
+): PhotoCaption {
+  const [y, m, d] = ctx.date.split("-").map(Number);
+  const dateObj = new Date(y, m - 1, d);
+  const month = MONTH_ABBR_EN[m - 1] ?? "";
+  const day = String(d).padStart(2, "0");
+  const weekday = WEEKDAY_ABBR_EN[dateObj.getDay()] ?? "";
+  const visit = ctx.visits.find((v) => photo.hour >= v.start_hour && photo.hour < v.end_hour);
+  if (!visit) {
+    return { meta: `${month} ${day} · ${weekday}`, title: "" };
+  }
+  const range = `${hourToHHMM(visit.start_hour)} — ${hourToHHMM(visit.end_hour)}`;
+  return { meta: `${month} ${day} · ${weekday} · ${range}`, title: visit.world_name };
+}
 
 // HomePage は 2 モードを切り替える単一ページ:
 //   - 週ビュー: 日曜始まり 7 日分のタイムラインレーン (currentWeekStart 駆動)
@@ -677,7 +727,7 @@ export function HomePage(subs: Subscriptions): HTMLElement {
     const photosEl = document.createElement("div");
     photosEl.className = "memo-photos";
     activePhotosEl = photosEl;
-    renderPhotoGrid(photosEl, data.photos);
+    renderPhotoGrid(photosEl, data.photos, { visits: data.visits, date: data.date });
     memoInner.appendChild(photosEl);
 
     // Wire up visit block clicks for photo filtering
@@ -685,7 +735,13 @@ export function HomePage(subs: Subscriptions): HTMLElement {
   }
 
   // 写真サムネイルを最大 maxPhotos (7) 枚まで並べ、超過分は "+N" として lightbox を開く起点にする
-  function renderPhotoGrid(photosEl: HTMLElement, photos: PhotoEntry[]): void {
+  // 表示対象 photos と、キャプション生成に必要なコンテキスト (visits / date) を分けて受け取り、
+  // 訪問フィルタで写真をしぼった場合でも各写真の所属 visit から world_name と時間帯を引けるようにする
+  function renderPhotoGrid(
+    photosEl: HTMLElement,
+    photos: PhotoEntry[],
+    ctx: { visits: VisitBlock[]; date: string },
+  ): void {
     photosEl.innerHTML = "";
     if (photos.length === 0) {
       photosEl.innerHTML = `<div class="lbl">写真 <span class="count">0枚</span></div>`;
@@ -696,13 +752,15 @@ export function HomePage(subs: Subscriptions): HTMLElement {
     grid.className = "photo-grid";
     const maxPhotos = 7;
     const paths = photos.map((p) => p.file_path);
+    // 各写真の hour に該当する visit を引き、キャプション (meta + title) を組み立てる
+    const captions = photos.map((p) => buildPhotoCaption(ctx, p));
     for (let i = 0; i < Math.min(photos.length, maxPhotos); i++) {
       const thumb = document.createElement("div");
       thumb.className = "photo-thumb";
       thumb.style.backgroundImage = `url('${convertFilePath(photos[i].file_path)}')`;
       thumb.addEventListener("click", (e) => {
         e.stopPropagation();
-        openLightbox(paths, i);
+        openLightbox(paths, i, captions);
       });
       grid.appendChild(thumb);
     }
@@ -712,7 +770,7 @@ export function HomePage(subs: Subscriptions): HTMLElement {
       more.textContent = `+${photos.length - maxPhotos}`;
       more.addEventListener("click", (e) => {
         e.stopPropagation();
-        openLightbox(paths, maxPhotos);
+        openLightbox(paths, maxPhotos, captions);
       });
       grid.appendChild(more);
     }
@@ -745,13 +803,13 @@ export function HomePage(subs: Subscriptions): HTMLElement {
         if (existingJoin) existingJoin.remove();
 
         if (wasActive) {
-          renderPhotoGrid(activePhotosEl, allPhotos);
+          renderPhotoGrid(activePhotosEl, allPhotos, { visits: data.visits, date: data.date });
         } else {
           block.classList.add("visit-selected");
           const filtered = allPhotos.filter(
             (p) => p.hour >= visit.start_hour && p.hour < visit.end_hour,
           );
-          renderPhotoGrid(activePhotosEl, filtered);
+          renderPhotoGrid(activePhotosEl, filtered, { visits: data.visits, date: data.date });
 
           if (visit.players && visit.players.length > 0) {
             const joinEl = renderJoinRecord(visit.players);
@@ -1169,43 +1227,81 @@ export function HomePage(subs: Subscriptions): HTMLElement {
 
   // 写真の全画面ビューア。前後ナビ・キーボード操作・Esc/オーバーレイクリックで閉じる。
   // closed フラグで close() の多重実行 (closeBtn クリック → overlay へ bubble) を抑止する。
-  function openLightbox(photos: string[], startIndex: number): void {
+  function openLightbox(photos: string[], startIndex: number, captions?: PhotoCaption[]): void {
     let current = startIndex;
     const overlay = document.createElement("div");
     overlay.className = "lightbox-overlay";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-label", "写真ビュー");
 
+    // Lighting layers (ウォームコーン + 暖色グレイン)
+    const lightLayer = document.createElement("div");
+    lightLayer.className = "lightbox-light";
+    lightLayer.setAttribute("aria-hidden", "true");
+
+    const grainLayer = document.createElement("div");
+    grainLayer.className = "lightbox-grain";
+    grainLayer.setAttribute("aria-hidden", "true");
+
+    // Photo + matt frame
+    const frame = document.createElement("figure");
+    frame.className = "lightbox-photo-frame";
     const img = document.createElement("img");
     img.className = "lightbox-img";
+    img.alt = "";
     img.src = convertFilePath(photos[current]);
+    frame.appendChild(img);
+
+    // Caption (meta + title)
+    const captionEl = document.createElement("div");
+    captionEl.className = "lightbox-caption";
+    const captionMeta = document.createElement("div");
+    captionMeta.className = "lightbox-caption-meta";
+    const captionTitle = document.createElement("div");
+    captionTitle.className = "lightbox-caption-title";
+    captionEl.appendChild(captionMeta);
+    captionEl.appendChild(captionTitle);
+
+    // Logo (左上 ✦ Mira)
+    const logoEl = document.createElement("div");
+    logoEl.className = "lightbox-logo";
+    logoEl.setAttribute("aria-hidden", "true");
+    logoEl.innerHTML = `<span class="lightbox-logo-mark">✦</span>Mira`;
 
     const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
     closeBtn.className = "lightbox-close";
     closeBtn.textContent = "✕";
-    // Loop 9 D-I18N-A11y: 視覚記号 (✕) のみで意味を伝えていたため a11y ラベルを付与し、
-    //   他モーダルの「閉じる」ボタンとアクセシブルネームを統一する。
     closeBtn.setAttribute("aria-label", MESSAGES.ui.actionClose);
 
     const prevBtn = document.createElement("button");
+    prevBtn.type = "button";
     prevBtn.className = "lightbox-nav prev";
     prevBtn.textContent = "‹";
+    prevBtn.setAttribute("aria-label", "前の写真");
 
     const nextBtn = document.createElement("button");
+    nextBtn.type = "button";
     nextBtn.className = "lightbox-nav next";
     nextBtn.textContent = "›";
+    nextBtn.setAttribute("aria-label", "次の写真");
 
     const counterEl = document.createElement("div");
     counterEl.className = "lightbox-counter";
 
-    // 現在の写真とナビゲーションを更新する。
+    // 現在の写真とナビゲーション・キャプションを更新する。
     // L5 Mem: convertFileSrc は asset:// URL を返すが、img.src を上書きする前に空文字で
     // 一旦切断しないと、前写真の decode キャッシュが現要素に紐づいたまま残り、リーク源になる。
-    // src 属性を removeAttribute → 新規セットで参照を断ち切ってから次の URL を与える。
     function update(): void {
       img.removeAttribute("src");
       img.src = convertFilePath(photos[current]);
       counterEl.textContent = `${current + 1} / ${photos.length}`;
       prevBtn.style.display = current > 0 ? "" : "none";
       nextBtn.style.display = current < photos.length - 1 ? "" : "none";
+      const c = captions?.[current];
+      captionMeta.textContent = c?.meta ?? "";
+      captionTitle.textContent = c?.title ?? "";
+      captionEl.style.display = c && (c.meta || c.title) ? "" : "none";
     }
 
     prevBtn.addEventListener("click", (e) => {
@@ -1254,13 +1350,20 @@ export function HomePage(subs: Subscriptions): HTMLElement {
     }
 
     overlay.addEventListener("click", close);
-    img.addEventListener("click", (e) => e.stopPropagation());
+    // フレーム/写真/キャプション/ロゴ上のクリックでは閉じないように伝播を止める
+    frame.addEventListener("click", (e) => e.stopPropagation());
+    captionEl.addEventListener("click", (e) => e.stopPropagation());
+    logoEl.addEventListener("click", (e) => e.stopPropagation());
     closeBtn.addEventListener("click", close);
     document.addEventListener("keydown", keyHandler, true);
     // ページ unmount 時にライトボックスが開いたままでもリスナーが残らないよう subs に登録
     subs.add(() => close());
 
-    overlay.appendChild(img);
+    overlay.appendChild(lightLayer);
+    overlay.appendChild(grainLayer);
+    overlay.appendChild(frame);
+    overlay.appendChild(captionEl);
+    overlay.appendChild(logoEl);
     overlay.appendChild(closeBtn);
     overlay.appendChild(prevBtn);
     overlay.appendChild(nextBtn);

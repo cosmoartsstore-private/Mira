@@ -169,8 +169,13 @@
 }
 
 .memo-stat .val .num {
+  /* Spotlight: 数値を Cormorant italic にしてキャプション調の数字に揃える。 */
+  font-family: var(--heading-font);
+  font-style: italic;
+  font-size: 19px;
   color: var(--dusk-red);
   font-weight: 500;
+  margin-right: 2px;
 }
 
 /* ===== Memo Text ===== */

@@ -12,6 +12,7 @@
 //! `log_*` ヘルパーは行末 `\n` を `eprintln!` 経由で付与するため、呼出側は付けないこと。
 
 /// 情報レベル: 起動完了 / マイグレーション開始終了 など状態遷移の節目。
+#[allow(clippy::print_stderr)] // ロガー本体。`eprintln!` の集約箇所なので意図的に許可。
 pub fn log_info(module: &str, msg: &str) {
     eprintln!("[INFO][{module}] {msg}");
 }
@@ -19,6 +20,7 @@ pub fn log_info(module: &str, msg: &str) {
 /// 警告レベル: フォールバック発生 / 軽微な不整合検知 など。
 /// 機能継続はするが運用者の注意を促したい事象に使う。
 #[allow(dead_code)] // 将来 fallback 検知パスから呼ばれる想定 (現状の eprintln 置換で使用)
+#[allow(clippy::print_stderr)] // ロガー本体。`eprintln!` の集約箇所なので意図的に許可。
 pub fn log_warn(module: &str, msg: &str) {
     eprintln!("[WARN][{module}] {msg}");
 }
@@ -26,6 +28,7 @@ pub fn log_warn(module: &str, msg: &str) {
 /// エラーレベル: SQL / parse / IO の失敗。ユーザー向けメッセージは別途返した上で
 /// 詳細はこちらに残す。生の例外文字列は SQL/IO 由来でも比較的安全だが、
 /// ユーザー入力値 (PII 候補) は [`redact`] で包んでから渡すこと。
+#[allow(clippy::print_stderr)] // ロガー本体。`eprintln!` の集約箇所なので意図的に許可。
 pub fn log_error(module: &str, msg: &str) {
     eprintln!("[ERROR][{module}] {msg}");
 }

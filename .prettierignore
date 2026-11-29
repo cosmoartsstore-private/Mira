@@ -11,3 +11,4 @@ package-lock.json
 *.jpeg
 *.ico
 fix-task.md
+.nvmrc

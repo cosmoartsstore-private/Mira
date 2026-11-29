@@ -4,7 +4,12 @@ src-tauri/target/
 tsconfig.tsbuildinfo
 
 # IDE & editor
-.vscode/
+# .vscode は基本的に user 個別なので除外するが、プロジェクト共有したい設定だけ whitelist する
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
 .idea/
 *.swp
 *.swo

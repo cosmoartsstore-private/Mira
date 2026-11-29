@@ -102,9 +102,12 @@
 }
 
 .page-head .sub {
-  font-size: 12.5px;
+  /* Spotlight: sub テキストを Cormorant italic + 緩めの letter-spacing で美術館キャプション調に。 */
+  font-family: var(--heading-font);
+  font-style: italic;
+  font-size: 13.5px;
   color: var(--ink-faint);
-  letter-spacing: 0.1em;
+  letter-spacing: 0.18em;
 }
 
 /* ===== Transition Cover ===== */
@@ -293,7 +296,11 @@
 @media (hover: hover) {
   :where(.setting-row select, .vv-speaker-select):hover {
     border-bottom-color: rgb(220 80 80 / 50%);
-    box-shadow: 0 2px 6px rgb(74 61 46 / 10%);
+
+    /* Spotlight: hover の影に薄い amber underline を重ねて温度感を加える。 */
+    box-shadow:
+      0 2px 6px rgb(74 61 46 / 10%),
+      0 3px 0 -1px var(--accent-amber, var(--dusk-gold));
   }
 }
 
@@ -537,9 +544,12 @@
   padding: 16px 20px;
   background: var(--card);
   border: 1px solid var(--paper-deep);
+
+  /* Spotlight: 既存の dusk drop に warm halo を加えてランプの温度感を出す。 */
   box-shadow:
     0 8px 32px rgb(74 61 46 / 20%),
-    0 2px 8px rgb(0 0 0 / 10%);
+    0 2px 8px rgb(0 0 0 / 10%),
+    var(--glow-warm-soft, 0 0 32px rgb(212 154 74 / 12%));
   max-width: 380px;
   opacity: 0%;
   transform: translateX(20px);
